@@ -6,6 +6,7 @@ import { mount, shallow } from 'enzyme';
 import { cloneDeep } from 'lodash';
 
 import * as isDayVisible from '../../src/utils/isDayVisible';
+import getCalendarMonthWidth from '../../src/utils/getCalendarMonthWidth';
 import isSameMonth from '../../src/utils/isSameMonth';
 
 import DayPicker, { PureDayPicker, defaultProps as DayPickerDefaultProps } from '../../src/components/DayPicker';
@@ -22,6 +23,12 @@ import {
 
 const today = moment().locale('en');
 const event = { preventDefault() {}, stopPropagation() {} };
+
+function getMonthGridContainer(wrapper) {
+  const container = wrapper.find('div').filterWhere((node) => node.children(CalendarMonthGrid).length === 1);
+  expect(container).to.have.lengthOf(1);
+  return container;
+}
 
 describe('DayPicker', () => {
   let adjustDayPickerHeightSpy;
@@ -67,6 +74,7 @@ describe('DayPicker', () => {
             <DayPicker orientation={HORIZONTAL_ORIENTATION} numberOfMonths={NUM_OF_MONTHS} />
           )).dive();
           expect(wrapper.find('ul')).to.have.lengthOf(NUM_OF_MONTHS);
+          expect(getMonthGridContainer(wrapper).find('ul')).to.have.lengthOf(0);
         });
       });
 
@@ -74,6 +82,7 @@ describe('DayPicker', () => {
         it('1 ul (week header) element exists', () => {
           const wrapper = shallow(<DayPicker orientation={VERTICAL_ORIENTATION} />).dive();
           expect(wrapper.find('ul')).to.have.lengthOf(1);
+          expect(getMonthGridContainer(wrapper).find('ul')).to.have.lengthOf(0);
         });
       });
     });
@@ -211,6 +220,28 @@ describe('DayPicker', () => {
   });
 
   describe('props.orientation === VERTICAL_SCROLLABLE', () => {
+    it('keeps one week header in the same scroll container as the month grid', () => {
+      const wrapper = shallow(
+        <DayPicker orientation={VERTICAL_SCROLLABLE} numberOfMonths={6} />,
+      ).dive();
+      const container = getMonthGridContainer(wrapper);
+      const header = container.children('div[role="presentation"]');
+      expect(wrapper.find('ul')).to.have.lengthOf(1);
+      expect(header).to.have.lengthOf(1);
+      expect(header.prop('aria-hidden')).to.equal('true');
+      expect(header.find('li')).to.have.lengthOf(7);
+    });
+
+    it('keeps enough room for the week when only the month padding changes', () => {
+      const wrapper = shallow(
+        <DayPicker orientation={VERTICAL_SCROLLABLE} daySize={40} horizontalMonthPadding={10} />,
+      ).dive();
+      const headerWidth = () => wrapper.find('div[role="presentation"]').prop('style').minWidth;
+      expect(headerWidth()).to.equal(getCalendarMonthWidth(40, 10));
+      wrapper.setProps({ horizontalMonthPadding: 20 });
+      expect(headerWidth()).to.equal(getCalendarMonthWidth(40, 20));
+    });
+
     it('renders two DayPickerNavigations', () => {
       const wrapper = shallow(
         <DayPicker orientation={VERTICAL_SCROLLABLE} />,
