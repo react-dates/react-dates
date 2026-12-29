@@ -311,11 +311,15 @@ class DayPicker extends React.PureComponent {
 
     const {
       daySize,
+      horizontalMonthPadding: prevHorizontalMonthPadding,
       isFocused: prevIsFocused,
       renderMonthText: prevRenderMonthText,
     } = this.props;
 
-    if (nextProps.daySize !== daySize) {
+    if (
+      nextProps.daySize !== daySize
+      || horizontalMonthPadding !== prevHorizontalMonthPadding
+    ) {
       this.setState({
         calendarMonthWidth: getCalendarMonthWidth(
           nextProps.daySize,
@@ -1093,6 +1097,22 @@ class DayPicker extends React.PureComponent {
     }
 
     const verticalScrollable = orientation === VERTICAL_SCROLLABLE;
+    // Keep the header and month grid centered in the same space when scrollbars take up width.
+    const weekHeaderRow = (
+      <div
+        {...css(
+          styles.DayPicker_weekHeaders,
+          isHorizontal && styles.DayPicker_weekHeaders__horizontal,
+          verticalScrollable && styles.DayPicker_weekHeaders__verticalScrollable,
+          verticalScrollable && { minWidth: calendarMonthWidth },
+        )}
+        aria-hidden="true"
+        role="presentation"
+      >
+        {weekHeaders}
+      </div>
+    );
+
     let height;
     if (isHorizontal) {
       height = this.calendarMonthGridHeight;
@@ -1178,16 +1198,7 @@ class DayPicker extends React.PureComponent {
             )}
           >
 
-            <div
-              {...css(
-                styles.DayPicker_weekHeaders,
-                isHorizontal && styles.DayPicker_weekHeaders__horizontal,
-              )}
-              aria-hidden="true"
-              role="presentation"
-            >
-              {weekHeaders}
-            </div>
+            {!verticalScrollable && weekHeaderRow}
 
             <div // eslint-disable-line jsx-a11y/no-noninteractive-element-interactions
               {...css(styles.DayPicker_focusRegion)}
@@ -1212,6 +1223,7 @@ class DayPicker extends React.PureComponent {
                 )}
                 ref={this.setTransitionContainerRef}
               >
+                {verticalScrollable && weekHeaderRow}
                 {verticalScrollable && this.renderNavigation(PREV_NAV)}
                 <CalendarMonthGrid
                   setMonthTitleHeight={!monthTitleHeight ? this.setMonthTitleHeight : undefined}
@@ -1344,6 +1356,12 @@ export default withStyles(({
     marginLeft: noflip(spacing.dayPickerHorizontalPadding),
   },
 
+  DayPicker_weekHeaders__verticalScrollable: {
+    position: 'sticky',
+    top: 0,
+    zIndex: zIndex + 2,
+  },
+
   DayPicker_weekHeader: {
     color: color.placeholderText,
     position: 'absolute',
@@ -1357,13 +1375,10 @@ export default withStyles(({
   },
 
   DayPicker_weekHeader__verticalScrollable: {
-    top: 0,
-    display: 'table-row',
+    display: 'flow-root', // Keep the list's margins inside the sticky header.
+    position: 'static',
     borderBottom: `1px solid ${color.core.border}`,
     background: color.background,
-    marginLeft: noflip(0),
-    left: noflip(0),
-    width: '100%',
     textAlign: 'center',
   },
 
@@ -1395,7 +1410,6 @@ export default withStyles(({
   },
 
   DayPicker_transitionContainer__verticalScrollable: {
-    paddingTop: 20,
     height: '100%',
     position: 'absolute',
     top: 0,
